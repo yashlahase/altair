@@ -4,6 +4,25 @@ function parseDotNotationKey(key: string) {
 }
 
 /**
+ * Checks if a key is unsafe for prototype pollution
+ */
+function isUnsafeKey(key: string | number): boolean {
+  if (typeof key !== 'string') {
+    return false;
+  }
+  
+  const unsafeKeys = ['__proto__', 'constructor', 'prototype'];
+  return unsafeKeys.indexOf(key) !== -1;
+}
+
+/**
+ * Validates that a path doesn't contain unsafe keys that could lead to prototype pollution
+ */
+function validatePath(segments: Array<string | number>): boolean {
+  return !segments.some(isUnsafeKey);
+}
+
+/**
  * Sets value to object using dot notation.
  * @param obj Object to set the value to.
  * @param path Path as a string, separated by dots.
@@ -30,7 +49,7 @@ export function setByDotNotation<TResult = unknown>(
   }
   if (typeof path === 'string') {
     const segments = path.split('.').map(parseDotNotationKey);
-    if (segments.some(segment => segment === '__proto__' || segment === 'constructor' || segment === 'prototype')) {
+    if (!validatePath(segments)) {
       return undefined;
     }
     return setByDotNotation(
@@ -41,7 +60,7 @@ export function setByDotNotation<TResult = unknown>(
     );
   }
 
-  if (Array.isArray(path) && path.some(segment => segment === '__proto__' || segment === 'constructor' || segment === 'prototype')) {
+  if (Array.isArray(path) && !validatePath(path)) {
     return undefined;
   }
 
@@ -58,7 +77,11 @@ export function setByDotNotation<TResult = unknown>(
       typeof currentValue === 'object' &&
       typeof value === 'object'
     ) {
-      Object.assign(currentValue, value);
+      for (const prop in value) {
+        if (value.hasOwnProperty(prop)) {
+          currentValue[prop] = value[prop];
+        }
+      }
       return currentValue;
     }
     obj[currentPath] = value;

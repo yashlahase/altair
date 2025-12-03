@@ -42,22 +42,102 @@ describe('setByDotNotation', () => {
     setByDotNotation(existingObj, 'b.e', { h: 11 }, true);
     expect(existingObj).toEqual({ a: 1, b: { c: 2, e: { g: 10, h: 11 } } });
 
-    // prevent prototype pollution
-    const polluted: any = {};
-    setByDotNotation(polluted, '__proto__.polluted', 'polluted');
-    expect((polluted as any).polluted).toBeUndefined();
-    expect(({} as any).polluted).toBeUndefined();
+  });
 
-    setByDotNotation(polluted, 'constructor.prototype.polluted', 'polluted');
-    expect((polluted as any).polluted).toBeUndefined();
-    expect(({} as any).polluted).toBeUndefined();
+  describe('prototype pollution protection', () => {
+    it('should prevent __proto__ pollution via string path', () => {
+      const obj: any = {};
+      const result = setByDotNotation(obj, '__proto__.polluted', 'polluted');
+      
+      expect(result).toBeUndefined();
+      expect((obj as any).polluted).toBeUndefined();
+      expect(({} as any).polluted).toBeUndefined();
+    });
 
-    // ensure valid paths with substrings are not blocked
-    const validObj: any = {};
-    setByDotNotation(validObj, 'myconstructor', 'is-ok');
-    expect(validObj.myconstructor).toBe('is-ok');
+    it('should prevent __proto__ pollution via array path', () => {
+      const obj: any = {};
+      const result = setByDotNotation(obj, ['__proto__', 'polluted'], 'polluted');
+      
+      expect(result).toBeUndefined();
+      expect((obj as any).polluted).toBeUndefined();
+      expect(({} as any).polluted).toBeUndefined();
+    });
 
-    setByDotNotation(validObj, 'some_prototype_value', 'is-ok');
-    expect(validObj.some_prototype_value).toBe('is-ok');
+    it('should prevent constructor.prototype pollution via string path', () => {
+      const obj: any = {};
+      const result = setByDotNotation(obj, 'constructor.prototype.polluted', 'polluted');
+      
+      expect(result).toBeUndefined();
+      expect((obj as any).polluted).toBeUndefined();
+      expect(({} as any).polluted).toBeUndefined();
+    });
+
+    it('should prevent constructor.prototype pollution via array path', () => {
+      const obj: any = {};
+      const result = setByDotNotation(obj, ['constructor', 'prototype', 'polluted'], 'polluted');
+      
+      expect(result).toBeUndefined();
+      expect((obj as any).polluted).toBeUndefined();
+      expect(({} as any).polluted).toBeUndefined();
+    });
+
+    it('should prevent prototype pollution via string path', () => {
+      const obj: any = {};
+      const result = setByDotNotation(obj, 'prototype.polluted', 'polluted');
+      
+      expect(result).toBeUndefined();
+    });
+
+    it('should prevent prototype pollution via array path', () => {
+      const obj: any = {};
+      const result = setByDotNotation(obj, ['prototype', 'polluted'], 'polluted');
+      
+      expect(result).toBeUndefined();
+    });
+
+    it('should prevent nested dangerous paths', () => {
+      const obj: any = {};
+      
+      // Test various combinations
+      expect(setByDotNotation(obj, 'a.__proto__.polluted', 'value')).toBeUndefined();
+      expect(setByDotNotation(obj, 'a.constructor.prototype.polluted', 'value')).toBeUndefined();
+      expect(setByDotNotation(obj, ['a', '__proto__', 'polluted'], 'value')).toBeUndefined();
+      expect(setByDotNotation(obj, ['a', 'constructor', 'prototype', 'polluted'], 'value')).toBeUndefined();
+    });
+  });
+
+  describe('valid path handling', () => {
+    it('should allow valid paths with similar substrings', () => {
+      const obj: any = {};
+      
+      setByDotNotation(obj, 'myconstructor', 'is-ok');
+      expect(obj.myconstructor).toBe('is-ok');
+
+      setByDotNotation(obj, 'some_prototype_value', 'is-ok');
+      expect(obj.some_prototype_value).toBe('is-ok');
+
+      setByDotNotation(obj, 'proto_value', 'is-ok');
+      expect(obj.proto_value).toBe('is-ok');
+
+      setByDotNotation(obj, 'constructor_name', 'is-ok');
+      expect(obj.constructor_name).toBe('is-ok');
+    });
+
+    it('should handle numeric keys correctly', () => {
+      const obj: any = {};
+      
+      setByDotNotation(obj, 'array.0', 'first');
+      expect(obj.array[0]).toBe('first');
+      
+      setByDotNotation(obj, ['array', 1], 'second');
+      expect(obj.array[1]).toBe('second');
+    });
+
+    it('should handle empty and undefined paths', () => {
+      const obj: any = {};
+      
+      expect(setByDotNotation(obj, '', 'value')).toBeUndefined();
+      expect(setByDotNotation(obj, [], 'value')).toBeUndefined();
+    });
   });
 });
